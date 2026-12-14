@@ -141,7 +141,13 @@ jobs:
           curl -fsSL "https://github.com/oasdiff/oasdiff/releases/download/${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION#v}_linux_amd64.tar.gz" \
             | tar -xz -C /usr/local/bin oasdiff
 
+      - id: kind
+        name: Manifest kind (oas | ai-gateway)
+        working-directory: scripts
+        run: echo "kind=$(python manifest_kind.py ../manifests/${{ matrix.manifest }}.yaml)" >> "$GITHUB_OUTPUT"
+
       - name: Lint OAS (Spectral)
+        if: steps.kind.outputs.kind == 'oas'
         working-directory: scripts
         run: |
           spec=$(python -c "from common import load_manifest; print(load_manifest('../manifests/${{ matrix.manifest }}.yaml')['_spec_path'])")
@@ -158,6 +164,7 @@ jobs:
           echo "targets=$t" >> "$GITHUB_OUTPUT"
 
       - name: Fetch last prod-deployed contract and classify the change (5.11, C6)
+        if: steps.kind.outputs.kind == 'oas'    # ai-gateway: manifest hash approval is checked by ai_policy_check.py
         id: cls
         working-directory: scripts
         run: |
@@ -203,6 +210,17 @@ jobs:
             echo "::group::$t"
             args=(--manifest "$M" --target "$t")
             [ -n "$B" ] && args+=(--branch "$B")
+            if [ "${{ steps.kind.outputs.kind }}" = "ai-gateway" ]; then
+              extra=(); [ "${{ inputs.rollback }}" = "true" ] && extra+=(--rollback)
+              if [ "${{ needs.prepare.outputs.mode }}" != "destroy" ]; then
+                python ai_policy_check.py "${args[@]}" "${extra[@]}"
+              fi
+              python ai2tf.py "${args[@]}" --out ../build --config-revision "${{ needs.prepare.outputs.revision }}"
+              if [ "${{ needs.prepare.outputs.mode }}" != "destroy" ]; then
+                python ai_policy_check.py "${args[@]}" "${extra[@]}" --generated ../build
+              fi
+              echo "::endgroup::"; continue
+            fi
             if [ "${{ needs.prepare.outputs.mode }}" != "destroy" ]; then
               extra=()
               [ -n "${{ steps.cls.outputs.prev }}" ] && extra+=(--prev-spec "${{ steps.cls.outputs.prev }}" \

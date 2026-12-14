@@ -3,7 +3,7 @@
 
   plan_matrix.py --changed-files FILE [--manifest NAME|all]
 Platform-level changes (environments/, policy/, scripts/) select every manifest;
-otherwise only manifests whose own file or spec directory changed.
+otherwise only manifests whose own file or spec directory changed (ai-gateway manifests have no spec).
 """
 import argparse
 import json
@@ -32,7 +32,7 @@ def main():
         m = load_manifest(p, fetch=False)
         rel_m = f"manifests/{p.name}"
         # External specs are pinned by ref in the manifest, so a bump shows up as a manifest change.
-        spec_dir = None if m["_spec_external"] else str(m["_spec_path"].parent.relative_to(ROOT)) + "/"
+        spec_dir = None if (m["_spec_external"] or not m["_spec_path"]) else str(m["_spec_path"].parent.relative_to(ROOT)) + "/"
         if a.manifest and a.manifest != "all":
             hit = p.stem == a.manifest or p.name == a.manifest
         else:

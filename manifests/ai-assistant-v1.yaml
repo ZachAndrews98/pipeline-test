@@ -1,0 +1,95 @@
+# AI Gateway deployment manifest (legacy AI Gateway plugins). Same shape as the OAS manifests
+# (legal-contracts-v1.yaml) but self-describing: there is no `spec:` / OAS file. The LLM routes and
+# MCP servers below are the contract; scripts/ai2tf.py generates the Terraform from them.
+kind: ai-gateway               # oas (default) | ai-gateway
+api: assistant                 # path segment: /assistant/v1/...
+domain: ai                     # Service name: ai-assistant-v1-int
+major: 1
+semver: 1.0.0-alpha.1          # no OAS to compare with: bump by hand; major must equal `major`
+exposure: internal             # internal (default) | external | both
+owner: team-ai
+lifecycle: active
+backend:
+  mode: live                   # AI manifests are always live (no mocking)
+
+# Optional subset for the external variant (names below). Omit to expose everything.
+# external: { llm: [chat], mcp: [flights] }
+
+# ---- LLM proxying: one Route + ai-proxy / ai-proxy-advanced per entry -------------------------
+llm:
+  routes:
+    - name: chat                       # Route: {service}-llm-chat, path: /assistant/v1/chat
+      path: /chat
+      plugin: ai-proxy-advanced        # ai-proxy (exactly one target) | ai-proxy-advanced (default)
+      llm_format: openai
+      balancer: { algorithm: round-robin }
+      scopes: [llm.invoke]             # optional, enforced by openid-connect
+      targets:                         # credentials must be vault references (gate 5.4)
+        - route_type: llm/v1/chat
+          weight: 50
+          auth: { header_name: Authorization, header_value: "Bearer {vault://env/openai_key}" }
+          model: { provider: openai, name: gpt-4o-mini }
+        - route_type: llm/v1/chat
+          weight: 50
+          model:
+            provider: bedrock
+            name: anthropic.claude-3-5-sonnet-20241022-v2:0
+            options: { bedrock: { aws_region: us-east-1 } }
+          auth: { aws_access_key_id: "{vault://env/aws_access_key_id}",
+                  aws_secret_access_key: "{vault://env/aws_secret_access_key}" }
+      plugins:                         # optional extra AI plugins (must be on the allow-list)
+        - name: ai-prompt-guard
+          config:
+            deny_patterns: ["(?i)ssn\\s*[:=]?\\s*\\d{3}-?\\d{2}-?\\d{4}"]
+    - name: embeddings
+      path: /embeddings
+      plugin: ai-proxy
+      scopes: [llm.invoke]
+      targets:
+        - route_type: llm/v1/embeddings
+          auth: { header_name: Authorization, header_value: "Bearer {vault://env/openai_key}" }
+          model: { provider: openai, name: text-embedding-3-small }
+
+# ---- MCP: ai-mcp-proxy servers behind one OAuth2-protected listener --------------------------
+mcp:
+  path: /mcp                           # listener: /assistant/v1/mcp
+  scopes: [mcp.invoke]
+  servers:
+    - name: flights                    # conversion-only: REST API exposed as MCP tools
+      mode: conversion-only            # upstream host comes from targets.<env>.mcp.flights.upstream
+      tools:
+        - name: list_flights
+          description: List available flights between two airports on a given date.
+          method: GET
+          path: /flights
+          parameters:
+            - { name: origin, in: query, required: true, schema: { type: string }, description: IATA origin }
+            - { name: destination, in: query, required: true, schema: { type: string }, description: IATA destination }
+            - { name: date, in: query, required: false, schema: { type: string }, description: YYYY-MM-DD }
+    - name: docs                       # passthrough-listener: proxy a remote MCP server
+      mode: passthrough-listener       # served at /assistant/v1/mcp/docs
+
+# Required whenever the manifest differs from the last prod-deployed one and the major is unchanged
+# compatibility:
+#   determined_by: jane.doe
+#   determination: compatible          # compatible | breaking
+#   date: 2026-11-03
+
+# Target-specific values only (Principle 4). Everything else is shared.
+#   llm.<route>.targets  optional full replacement of the route's targets (e.g. cheaper model in dev)
+targets:
+  dev:
+    audience: { int: "api://assistant-int-dev" }
+    mcp:
+      flights: { upstream: { protocol: https, host: flights.dev.internal.example.com, port: 443, path: /api } }
+      docs:    { upstream: { protocol: https, host: docs-mcp.dev.internal.example.com, port: 443, path: /mcp } }
+  uat:
+    audience: { int: "api://assistant-int-uat" }
+    mcp:
+      flights: { upstream: { protocol: https, host: flights.uat.internal.example.com, port: 443, path: /api } }
+      docs:    { upstream: { protocol: https, host: docs-mcp.uat.internal.example.com, port: 443, path: /mcp } }
+  prod-internal:
+    audience: { int: "api://assistant-int" }
+    mcp:
+      flights: { upstream: { protocol: https, host: flights.internal.example.com, port: 443, path: /api } }
+      docs:    { upstream: { protocol: https, host: docs-mcp.internal.example.com, port: 443, path: /mcp } }

@@ -87,6 +87,7 @@ def load_manifest(path, fetch=True):
     path = pathlib.Path(path).resolve()
     m = load_yaml(path)
     m["_path"] = path
+    m.setdefault("kind", "oas")     # oas (default) | ai-gateway (no OAS file; see scripts/ai2tf.py)
     spec = m.get("spec")
     if isinstance(spec, dict):
         m["_spec_external"] = spec

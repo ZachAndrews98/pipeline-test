@@ -162,7 +162,11 @@ jobs:
             slug=$(python -c "from common import branch_slug; print(branch_slug('${{ inputs.branch }}'))")
             args+=(--branch-prefix "/branch-$slug")
           fi
-          python smoke_test.py "${args[@]}"
+          if [ "$(python manifest_kind.py ../manifests/${{ inputs.manifest }}.yaml)" = "ai-gateway" ]; then
+            python ai_smoke_test.py "${args[@]}"     # LLM routes + MCP listeners (no OAS contract)
+          else
+            python smoke_test.py "${args[@]}"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always() && inputs.mode == 'apply'
