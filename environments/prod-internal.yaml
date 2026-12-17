@@ -7,6 +7,7 @@ identity:               # exactly one issuer per variant (D-21a)
   int:
     type: entra_id
     issuer: https://login.microsoftonline.com/00000000-0000-0000-0000-p00000000000/v2.0
+    jwks_uri: https://login.microsoftonline.com/00000000-0000-0000-0000-p00000000000/discovery/v2.0/keys
 hostnames:
   int: api-int.example.com
 rate_limit:             # D-17 (counter scope) is open: document the effective limit

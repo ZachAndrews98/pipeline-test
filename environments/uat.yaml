@@ -7,9 +7,11 @@ identity:               # exactly one issuer per variant (D-21a)
   int:
     type: entra_id
     issuer: https://login.microsoftonline.com/00000000-0000-0000-0000-n00000000000/v2.0
+    jwks_uri: https://login.microsoftonline.com/00000000-0000-0000-0000-n00000000000/discovery/v2.0/keys
   ext:
     type: entra_external_id
     issuer: https://exampleextnonprod.ciamlogin.com/11111111-1111-1111-1111-111111111111/v2.0
+    jwks_uri: https://exampleextnonprod.ciamlogin.com/11111111-1111-1111-1111-111111111111/discovery/v2.0/keys
 hostnames:
   int: api-int.uat.example.com
   ext: api.uat.example.com

@@ -12,3 +12,9 @@ plugins:
   - opentelemetry
   - mocking
   - cors
+  # legacy AI Gateway plugins (kind: ai-gateway manifests)
+  - ai-proxy
+  - ai-proxy-advanced
+  - ai-prompt-guard
+  - ai-mcp-proxy
+  - ai-mcp-oauth2
