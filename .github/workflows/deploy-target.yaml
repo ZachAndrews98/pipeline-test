@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     env:    # job-level so environment-scoped secrets/vars resolve
       KONNECT_SPAT: ${{ secrets.KONNECT_SPAT }}
+      KONNECT_CATALOG_SPAT: ${{ secrets.KONNECT_CATALOG_SPAT }}   # optional: org-level token for catalog-* roots
       TF_VAR_control_plane_id: ${{ vars.KONNECT_CONTROL_PLANE_ID }}
       TF_IN_AUTOMATION: "1"
     environment: ${{ startsWith(inputs.target, 'prod') && format('{0}-plan', inputs.target) || inputs.target }}
@@ -58,6 +59,7 @@ jobs:
         working-directory: build/${{ inputs.target }}
         run: |
           set -e
+          GW_SPAT="$KONNECT_SPAT"
           pip install -q pyyaml
           eval "$(cd ../../scripts && python - <<'PY'
           from common import load_manifest
@@ -69,6 +71,8 @@ jobs:
           for d in */; do
             d=${d%/}
             echo "::group::terraform plan $d"
+            # catalog-* roots publish to the API Catalog / Portal: use the catalog token when one is set
+            case "$d" in catalog-*) export KONNECT_SPAT="${KONNECT_CATALOG_SPAT:-$KONNECT_SPAT}" ;; *) export KONNECT_SPAT="$GW_SPAT" ;; esac
             terraform -chdir="$d" init -input=false     # local backend: state is the temporary terraform.tfstate in $d
             terraform -chdir="$d" plan -input=false -lock-timeout=5m $DESTROY -out=tfplan
             terraform -chdir="$d" show -json tfplan > "$d/plan.json"
@@ -100,6 +104,7 @@ jobs:
     runs-on: ubuntu-latest
     env:    # job-level so environment-scoped secrets/vars resolve
       KONNECT_SPAT: ${{ secrets.KONNECT_SPAT }}
+      KONNECT_CATALOG_SPAT: ${{ secrets.KONNECT_CATALOG_SPAT }}   # optional: org-level token for catalog-* roots
       TF_VAR_control_plane_id: ${{ vars.KONNECT_CONTROL_PLANE_ID }}
       TF_IN_AUTOMATION: "1"
     environment: ${{ inputs.target }}        # prod-* environments carry the required reviewers
@@ -122,10 +127,12 @@ jobs:
         working-directory: build/${{ inputs.target }}
         run: |
           set -e
+          GW_SPAT="$KONNECT_SPAT"
           pip install -q pyyaml
           mkdir -p "$GITHUB_WORKSPACE/snapshots"
           for d in */; do
             d=${d%/}
+            case "$d" in catalog-*) export KONNECT_SPAT="${KONNECT_CATALOG_SPAT:-$KONNECT_SPAT}" ;; *) export KONNECT_SPAT="$GW_SPAT" ;; esac
             terraform -chdir="$d" init -input=false     # local backend: state is the temporary terraform.tfstate in $d
             snap="$GITHUB_WORKSPACE/snapshots/${{ inputs.manifest }}-${{ inputs.target }}-$d"
             terraform -chdir="$d" state pull > "$snap.before.json"

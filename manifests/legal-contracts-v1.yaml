@@ -20,6 +20,14 @@ backend:
 
 # external_operations: [listContracts]  # optional subset for the external variant (D-15)
 
+# Publish the contract to the Konnect API Catalog and the Developer Portal(s) configured for each
+# target in environments/<target>.yaml (catalog.portals.int|ext). Omit or enabled: false to skip.
+catalog:
+  enabled: true
+  # name: Legal Contracts         # default: info.title
+  # description: ...              # default: info.description
+  # publish: false                # catalog entry only, no portal publication
+
 # Required whenever the contract differs from the last prod-deployed one (C6, Section 6)
 # compatibility:
 #   determined_by: jane.doe

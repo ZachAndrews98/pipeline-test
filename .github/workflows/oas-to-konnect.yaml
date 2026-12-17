@@ -230,6 +230,8 @@ jobs:
             fi
             # 5.7 is enforced above; the generator refuses targets with no variant as well
             python oas2tf.py "${args[@]}" --out ../build --config-revision "${{ needs.prepare.outputs.revision }}"
+            # API Catalog + Developer Portal publication (manifest `catalog.enabled`), own Terraform root
+            python catalog2tf.py "${args[@]}" --out ../build --config-revision "${{ needs.prepare.outputs.revision }}"
             if [ "${{ needs.prepare.outputs.mode }}" != "destroy" ]; then
               python policy_check.py "${args[@]}" "${extra[@]}" --generated ../build   # post-generation gates
             fi

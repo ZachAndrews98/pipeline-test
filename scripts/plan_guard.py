@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Scoped-apply guard (C1, 4.13): inspect `terraform show -json <plan>` and refuse a plan
-that touches anything outside this API's tagged Konnect Gateway entities.
+that touches anything outside this API's tagged Konnect Gateway entities or labelled
+API Catalog entry (+ its specification and portal publications).
 
   plan_guard.py PLAN.json --api contracts --major 1 [--summary out.md]
 """
 import argparse
 import json
 import sys
+
+
+CATALOG_CHILDREN = ("konnect_api_specification", "konnect_api_publication")
 
 
 def main():
@@ -24,14 +28,21 @@ def main():
         if acts == ("no-op",):
             continue
         counts[acts] = counts.get(acts, 0) + 1
-        if not rc["type"].startswith("konnect_gateway_"):
-            bad.append(f"{rc['address']}: type outside konnect_gateway_*")
+        if rc["type"] in CATALOG_CHILDREN:
+            continue    # no labels of their own; they live in a catalog root whose konnect_api is checked
+        is_api = rc["type"] == "konnect_api"
+        if not (is_api or rc["type"].startswith("konnect_gateway_")):
+            bad.append(f"{rc['address']}: type outside konnect_gateway_* / konnect_api")
             continue
         for side in ("before", "after"):
             state = rc["change"].get(side)
             if state is None:
                 continue
-            tags = set(state.get("tags") or [])
+            if is_api:     # catalog entries carry labels instead of tags
+                lab = state.get("labels") or {}
+                tags = {f"{k}:{v}" for k, v in lab.items()}
+            else:
+                tags = set(state.get("tags") or [])
             if not want <= tags:
                 bad.append(f"{rc['address']} ({side}): not tagged {sorted(want)}")
     lines = ["No changes."]

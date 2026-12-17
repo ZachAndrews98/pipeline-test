@@ -30,3 +30,9 @@ regions:
 smoke:
   token_url: https://login.microsoftonline.com/TENANT/oauth2/v2.0/token
   rate_limit_probe: 650
+# Developer Portals the API Catalog entry is published to, per variant (replace the placeholder IDs).
+# Portal IDs are not secrets. Omit a variant to create the catalog entry without publishing it.
+catalog:
+  portals:
+    int: { id: 00000000-0000-0000-0000-000000000000, visibility: private, auto_approve: false, auth_strategy_ids: [] }
+    ext: { id: 00000000-0000-0000-0000-000000000000, visibility: public, auto_approve: false, auth_strategy_ids: [] }
