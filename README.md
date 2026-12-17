@@ -104,6 +104,7 @@ match. Only target-specific values vary between environments (Principle 4).
    `TEST_CLIENT_ID`, `TEST_CLIENT_SECRET`, `TEST_SCOPE`, optional `WRONG_ISSUER_TOKEN`, `LOW_SCOPE_TOKEN`.
    Variables: `KONNECT_CONTROL_PLANE_ID`.
 3. Fill in `environments/*.yaml` (issuers, hostnames, regional data-plane addresses, global plugins).
+   Optional variable `SMOKE_TESTS=skip` skips the post-apply smoke tests on dev and uat only (with a warning); prod always runs them.
 4. Add CODEOWNERS: `policy/ea-approvals.yaml` -> EA, `policy/ownership-registry.yaml` and
    `policy/plugin-allowlist.yaml` -> CPT, `environments/` -> CPT.
 

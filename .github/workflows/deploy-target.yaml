@@ -150,8 +150,16 @@ jobs:
           retention-days: 90
 
       # Verification: a deployment is complete only when BOTH regions are verified (T3, C17).
+      # Set the repo/environment variable SMOKE_TESTS=skip to bypass verification on dev and uat only
+      # (e.g. before data-plane hostnames and a test client exist). Prod always runs the tests.
+      - name: Smoke tests skipped (SMOKE_TESTS=skip)
+        if: inputs.mode == 'apply' && vars.SMOKE_TESTS == 'skip' && !startsWith(inputs.target, 'prod')
+        run: |
+          echo "::warning title=smoke tests skipped::SMOKE_TESTS=skip: ${{ inputs.manifest }} on ${{ inputs.target }} was applied but NOT verified"
+          echo "### :warning: Smoke tests skipped for \`${{ inputs.manifest }}\` on \`${{ inputs.target }}\` (SMOKE_TESTS=skip)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Contract + smoke tests against each regional data plane
-        if: inputs.mode == 'apply'
+        if: inputs.mode == 'apply' && !(vars.SMOKE_TESTS == 'skip' && !startsWith(inputs.target, 'prod'))
         working-directory: scripts
         env:
           TEST_CLIENT_ID: ${{ secrets.TEST_CLIENT_ID }}
