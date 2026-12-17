@@ -289,8 +289,12 @@ def post_checks(m, target, env, a, fail):
         for items in by_route.values():
             for n, b in items:
                 if n == "ai-mcp-proxy":
-                    tags_by_mode.setdefault(b["config"]["mode"], set()).add(
-                        (b["config"].get("server") or {}).get("tag"))
+                    tag = (b["config"].get("server") or {}).get("tag")
+                    if b["config"]["mode"] == "conversion-only":
+                        # tagged through the plugin's entity tags (no server block in this mode)
+                        tags_by_mode.setdefault("conversion-only", set()).update(b.get("tags") or [])
+                    else:
+                        tags_by_mode.setdefault(b["config"]["mode"], set()).add(tag)
         if tags_by_mode.get("listener") and not (tags_by_mode["listener"] & tags_by_mode.get("conversion-only", set())):
             fail("5.5", f"{ctx}: MCP listener aggregates no conversion-only server (server.tag mismatch)")
 

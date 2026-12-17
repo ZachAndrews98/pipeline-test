@@ -43,7 +43,7 @@ llm:
             deny_patterns: ["(?i)ssn\\s*[:=]?\\s*\\d{3}-?\\d{2}-?\\d{4}"]
     - name: embeddings
       path: /embeddings
-      plugin: ai-proxy
+      plugin: ai-proxy-advanced        # ai-proxy has no llm/v1/embeddings route type
       scopes: [llm.invoke]
       targets:
         - route_type: llm/v1/embeddings

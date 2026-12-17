@@ -36,5 +36,5 @@ smoke:
 # Portal IDs are not secrets. Omit a variant to create the catalog entry without publishing it.
 catalog:
   portals:
-    int: { id: 00000000-0000-0000-0000-000000000000, visibility: private, auto_approve: false, auth_strategy_ids: [] }
-    ext: { id: 00000000-0000-0000-0000-000000000000, visibility: public, auto_approve: false, auth_strategy_ids: [] }
+    int: { id: baee8ea8-ea9e-44ce-9f4e-d5ae4871c4af, visibility: private, auto_approve: false, auth_strategy_ids: [] }
+    ext: { id: baee8ea8-ea9e-44ce-9f4e-d5ae4871c4af, visibility: public, auto_approve: false, auth_strategy_ids: [] }

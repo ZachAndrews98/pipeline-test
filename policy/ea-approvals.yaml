@@ -12,6 +12,6 @@ approvals:
     ticket: <ref>
   - api: assistant
     major: 1
-    manifest_sha256: 55ba3750dece59909f9999c232528a0c4b73a81b7cba5dc7099dc909b8bc8c13
+    manifest_sha256: d7ea4c8c2c07dd038b6e9be6dc459461714c748a5e8f2dbbc64004fc83394ce0
     approved_by: <EA reviewer>      # SAMPLE: replace with the real approver
     ticket: <ref>

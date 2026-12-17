@@ -41,6 +41,9 @@ def llm_plugin_config(route):
         t["logging"] = {**DEFAULT_LOGGING, **(t.get("logging") or {})}
         targets.append(t)
     if route.get("plugin", "ai-proxy-advanced") == "ai-proxy":
+        if any(t.get("route_type") == "llm/v1/embeddings" for t in targets):
+            sys.exit(f"llm route '{route['name']}': ai-proxy does not support llm/v1/embeddings; "
+                     "use plugin: ai-proxy-advanced")
         cfg = dict(targets[0])
         cfg.pop("weight", None)
     else:
@@ -195,7 +198,9 @@ class AIBuilder(Builder):
             listener_cfg = {"mode": "listener", "logging": logging,
                             "server": {"tag": tag, "timeout": self.mcp.get("timeout", 10000),
                                        "session": self.mcp.get("session") or
-                                       {"managed": True, "strategy": "client", "session_ttl": 86400}}}
+                                       {"managed": True, "strategy": "client", "session_ttl": 86400,
+                                        # client strategy encrypts the session id: secrets are mandatory
+                                        "client": {"secrets": ["{vault://env/mcp_session_secret}"]}}}}
             listener_cfg.update(self.mcp.get("config") or {})
             self.plugin("ai-mcp-proxy", "mcp_listener", listener_cfg, lscope)
             self.extra_plugins("mcp_listener", lscope, self.mcp.get("plugins"))
@@ -208,11 +213,13 @@ class AIBuilder(Builder):
                 # Own Service + internal Route: ai-mcp-oauth2 may not share a Route with the listener
                 rid = self.route(f"mcp_{label}", f"{self.svc_name}-mcp-{s['name']}",
                                  [f"{pre}/internal/mcp/{s['name']}"], ["POST"], ssvc, strip_path=True)
+                # conversion-only takes no `server` block: the listener finds it through the
+                # plugin's own entity tag (= the listener's server.tag)
                 cfg = {"mode": "conversion-only", "logging": logging,
-                       "server": {"tag": tag, "timeout": s.get("timeout", 30000)},
                        "tools": s.get("tools") or []}
                 cfg.update(s.get("config") or {})
                 self.plugin("ai-mcp-proxy", f"mcp_{label}", cfg, {"route": {"id": rid}})
+                self.res["konnect_gateway_plugin_ai_mcp_proxy"][f"mcp_{label}"]["tags"].append(tag)
                 self.extra_plugins(f"mcp_{label}", {"route": {"id": rid}}, s.get("plugins"))
             else:  # passthrough-listener: proxy a remote MCP server, authenticated like the listener
                 rid = self.route(f"mcp_{label}", f"{self.svc_name}-mcp-{s['name']}",
