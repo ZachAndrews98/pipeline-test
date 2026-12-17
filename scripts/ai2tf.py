@@ -33,6 +33,25 @@ def mcp_server_tag(m, variant, slug):
     return f"{base}-b-{slug}" if slug else base
 
 
+# The plugins default genai_category to text/generation, which the gateway rejects for other
+# route types ("category 'text/generation' cannot be used with 'llm/v1/embeddings' route_type").
+GENAI_CATEGORY = (
+    ("llm/v1/embeddings", "text/embeddings"),
+    ("audio/v1/audio/speech", "audio/speech"),
+    ("audio/v1/audio/", "audio/transcription"),      # transcriptions + translations
+    ("image/", "image/generation"),
+    ("realtime/", "realtime/generation"),
+    ("video/", "video/generation"),
+)
+
+
+def genai_category(route_type):
+    for prefix, cat in GENAI_CATEGORY:
+        if str(route_type or "").startswith(prefix):
+            return cat
+    return None     # llm/v1/chat, completions, ...: keep the text/generation default
+
+
 def llm_plugin_config(route):
     """Plugin config for one LLM route (ai-proxy needs exactly one target, -advanced takes many)."""
     targets = []
@@ -41,15 +60,17 @@ def llm_plugin_config(route):
         t["logging"] = {**DEFAULT_LOGGING, **(t.get("logging") or {})}
         targets.append(t)
     if route.get("plugin", "ai-proxy-advanced") == "ai-proxy":
-        if any(t.get("route_type") == "llm/v1/embeddings" for t in targets):
-            sys.exit(f"llm route '{route['name']}': ai-proxy does not support llm/v1/embeddings; "
-                     "use plugin: ai-proxy-advanced")
         cfg = dict(targets[0])
         cfg.pop("weight", None)
     else:
         cfg = {"targets": targets}
         if route.get("balancer"):
             cfg["balancer"] = route["balancer"]
+    cats = {genai_category(t.get("route_type")) for t in route["targets"]}
+    if len(cats) > 1:
+        sys.exit(f"llm route '{route['name']}': targets mix route types of different categories")
+    if cats != {None}:
+        cfg["genai_category"] = cats.pop()
     if route.get("llm_format"):
         cfg["llm_format"] = route["llm_format"]
     cfg.update(route.get("config") or {})

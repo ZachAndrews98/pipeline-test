@@ -26,7 +26,7 @@ catalog:
   enabled: true
   # name: Legal Contracts         # default: info.title
   # description: ...              # default: info.description
-  # publish: false                # catalog entry only, no portal publication
+  publish: true                   # catalog entry only, no portal publication
 
 # Required whenever the contract differs from the last prod-deployed one (C6, Section 6)
 # compatibility:
